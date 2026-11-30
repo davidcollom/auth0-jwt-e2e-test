@@ -7,6 +7,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 	"github.com/golang-jwt/jwt/v4"
@@ -22,15 +23,10 @@ func TestHomepage(t *testing.T) {
 	}
 
 	t.Logf("Starting homepage test...")
-	ctx, cancel := chromedp.NewContext(t.Context())
-	defer cancel()
-
-	t.Logf("Beginning capture setup")
-
 	done := make(chan bool)
 	var requestID network.RequestID
 
-	chromedp.ListenTarget(ctx, func(v interface{}) {
+	ctx, cancel := chromedp.NewContext(t.Context(), chromedp.WithListener(func(v any) {
 		switch ev := v.(type) {
 		case *network.EventRequestWillBeSent:
 			log.Printf("EventRequestWillBeSent: %v: %v", ev.RequestID, ev.Request.URL)
@@ -41,12 +37,21 @@ func TestHomepage(t *testing.T) {
 				close(done)
 			}
 		}
-	})
+	}))
+	defer cancel()
 
-	err := chromedp.Run(ctx,
-		network.Enable(),
-		network.SetExtraHTTPHeaders(network.Headers{
-			"Authorization": "Bearer " + JWTToken,
+	t.Logf("Beginning capture setup")
+
+	err := chromedp.Do(ctx,
+		chromedp.Func(func(ctx context.Context, target *chromedp.Target) error {
+			_, err := cdp.Call(ctx, target, network.Enable, network.EnableParams{})
+			return err
+		}),
+		chromedp.Func(func(ctx context.Context, target *chromedp.Target) error {
+			_, err := cdp.Call(ctx, target, network.SetExtraHTTPHeaders, network.SetExtraHTTPHeadersParams{
+				Headers: network.Headers{"Authorization": "Bearer " + JWTToken},
+			})
+			return err
 		}),
 		chromedp.Navigate(BaseURL+"/bearer"),
 	)
@@ -54,14 +59,9 @@ func TestHomepage(t *testing.T) {
 
 	<-done // wait for the response body to be retrieved
 
-	var buf []byte
-	if err := chromedp.Run(ctx, chromedp.ActionFunc(func(ctx context.Context) error {
-		var err error
-		buf, err = network.GetResponseBody(requestID).Do(ctx)
-		return err
-	})); err != nil {
-		log.Fatal(err)
-	}
+	response, err := chromedp.Call(ctx, network.GetResponseBody, network.GetResponseBodyParams{RequestID: requestID})
+	require.NoError(t, err, "failed to retrieve response body")
+	buf := response.Body
 	require.NotEmpty(t, buf, "response body should not be empty")
 
 	t.Logf("✅ JSON body from /bearer")
