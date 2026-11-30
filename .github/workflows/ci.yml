@@ -29,6 +29,11 @@ jobs:
     - name: Run go vet
       run: go vet ./...
 
+    - name: Run offline tests
+      env:
+        SKIP_AUTH0_TESTS: 'true'
+      run: go test ./...
+
     - name: Run golangci-lint
       uses: golangci/golangci-lint-action@v9
       with:
