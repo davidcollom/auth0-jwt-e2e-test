@@ -3,8 +3,8 @@ module github.com/davidcollom/auth0-jwt-e2e-test
 go 1.27.4
 
 require (
-	github.com/chromedp/cdproto v0.160.11
-	github.com/chromedp/chromedp v0.24.0
+	github.com/chromedp/cdproto v0.161.1
+	github.com/chromedp/chromedp v0.24.3
 	github.com/golang-jwt/jwt/v4 v4.5.2
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/oauth2 v0.38.0
